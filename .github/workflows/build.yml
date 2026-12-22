@@ -16,9 +16,10 @@ jobs:
           distribution: 'temurin'
       - uses: android-actions/setup-android@v3
       - run: |
-          gradle wrapper --gradle-version 8.7 --distribution-type bin
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          set -e
+          curl -fsSL https://services.gradle.org/distributions/gradle-8.7-bin.zip -o /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /tmp/gradle
+          /tmp/gradle/gradle-8.7/bin/gradle assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: ULTRA-debug-apk
