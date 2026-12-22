@@ -12,7 +12,15 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
+import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
@@ -20,6 +28,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var resultText: TextView
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+
+    private val apiKey: String = BuildConfig.GEMINI_API_KEY
 
     private val micPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -33,9 +43,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
                 val spoken = matches?.firstOrNull().orEmpty()
                 if (spoken.isNotBlank()) {
-                    resultText.text = spoken
-                    val reply = "మీరు చెప్పింది: $spoken"
-                    speakTelugu(reply)
+                    resultText.text = "మీరు: $spoken\n\nఆలోచిస్తోంది..."
+                    askGemini(spoken)
                 }
             }
         }
@@ -69,7 +78,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         resultText = TextView(this).apply {
-            text = "ఇక్కడ మీ వాయిస్ టెక్స్ట్ కనిపిస్తుంది"
+            text = "ఇక్కడ మీ వాయిస్ టెక్స్ట్ మరియు Gemini సమాధానం కనిపిస్తాయి"
             textSize = 18f
             setPadding(0, 32, 0, 0)
         }
@@ -89,22 +98,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         speechLauncher.launch(intent)
     }
 
-    private fun speakTelugu(text: String) {
-        if (!ttsReady) return
-        tts?.language = Locale("te", "IN")
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "ultra_reply")
-    }
-
-    override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            ttsReady = true
-            tts?.language = Locale("te", "IN")
-        }
-    }
-
-    override fun onDestroy() {
-        tts?.stop()
-        tts?.shutdown()
-        super.onDestroy()
-    }
-}
+    private fun askGemini(prompt: String) {
+        if (apiKey.isBlank()) {
+            val msg = "GEMINI_API_KEY సెట్ కాలేదు."
+            
