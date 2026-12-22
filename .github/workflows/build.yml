@@ -15,7 +15,16 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: 'gradle'
+
+      - name: Cache Gradle & Android SDK
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
 
       - name: Build debug APK
         env:
@@ -28,19 +37,33 @@ jobs:
           export PATH="$CMDLINE_BIN:$ANDROID_HOME/platform-tools:$PATH"
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platforms;android-34" "build-tools;34.0.0"
-          curl -fsSL https://services.gradle.org/distributions/gradle-8.7-bin.zip -o /tmp/gradle.zip
-          unzip -q /tmp/gradle.zip -d /tmp/gradle
 
-          for i in 1 2 3; do
-            echo "Gradle build attempt $i..."
-            if /tmp/gradle/gradle-8.7/bin/gradle assembleDebug --no-daemon --stacktrace; then
-              break
-            fi
-            if [ "$i" -eq 3 ]; then
-              exit 1
-            fi
-            sleep 20
-          done
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/mirrors.gradle
+          gradle.allprojects {
+              buildscript {
+                  repositories {
+                      maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                      maven { url = uri("https://repo1.maven.org/maven2/") }
+                  }
+              }
+              repositories {
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  maven { url = uri("https://repo1.maven.org/maven2/") }
+              }
+          }
+          EOF
+
+          GRADLE_BIN="./gradlew"
+          if [ ! -f "$GRADLE_BIN" ]; then
+            curl -fsSL https://services.gradle.org/distributions/gradle-8.7-bin.zip -o /tmp/gradle.zip
+            unzip -q /tmp/gradle.zip -d /tmp/gradle
+            GRADLE_BIN="/tmp/gradle/gradle-8.7/bin/gradle"
+          else
+            chmod +x "$GRADLE_BIN"
+          fi
+
+          "$GRADLE_BIN" assembleDebug --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
